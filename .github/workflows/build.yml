@@ -77,7 +77,17 @@ jobs:
           umask 077
           printf 'default-server = "neels"\n\n[servers.neels]\nendpoint = "https://cache.neels.dev:60719"\ntoken = "%s"\n' \
             "$ATTIC_TOKEN" > ~/.config/attic/config.toml
-          nix shell --inputs-from . nixpkgs#attic-client -c attic push cache ./result*
+          # The base, and the ISOs it was installed from (Windows, virtio-win),
+          # so a rebuild after a change substitutes them instead of downloading
+          # them again. (When the base itself came from the cache, the ISOs
+          # aren't here and there's nothing more to push.)
+          drv=$(nix path-info --derivation ".#${{ matrix.base }}")
+          isos=()
+          while read -r p; do
+            [ -e "$p" ] && isos+=("$p")
+          done < <(nix-store --query --requisites --include-outputs "$drv" | grep -E '\.iso$' || true)
+          printf 'pushing ISO %s\n' "${isos[@]}"
+          nix shell --inputs-from . nixpkgs#attic-client -c attic push cache ./result "${isos[@]}"
           rm ~/.config/attic/config.toml
 
   # mkLayer end to end, on the Windows 10 base (from the cache).

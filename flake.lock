@@ -1,0 +1,44 @@
+{
+  "nodes": {
+    "nix-windows-in-qemu": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1774175045,
+        "narHash": "sha256-kqwD8PqqeGDzKOIVWh53FyJo295CU7YgMxPUTM0UbN8=",
+        "owner": "aleclearmind",
+        "repo": "nix-windows-in-qemu",
+        "rev": "f8ad0dce2cd164c9c7a9310e38b6eff84ec7d488",
+        "type": "github"
+      },
+      "original": {
+        "owner": "aleclearmind",
+        "repo": "nix-windows-in-qemu",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1795963614,
+        "narHash": "sha256-n1a5xx+EsopmJXtW7iCKm/ZdWxndx4FJT8ZFpGbvkXo=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "9aa1957a97793db1ac0df0b9f6a9d1da286a24f9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-26.05",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "nix-windows-in-qemu": "nix-windows-in-qemu",
+        "nixpkgs": "nixpkgs"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

@@ -87,7 +87,16 @@ jobs:
             [ -e "$p" ] && isos+=("$p")
           done < <(nix-store --query --requisites --include-outputs "$drv" | grep -E '\.iso$' || true)
           printf 'pushing ISO %s\n' "${isos[@]}"
-          nix shell --inputs-from . nixpkgs#attic-client -c attic push cache ./result "${isos[@]}"
+          # Uploads go over a VPN to a home server: retry transient failures
+          # (attic skips what an earlier attempt already uploaded).
+          for attempt in 1 2 3 4; do
+            if nix shell --inputs-from . nixpkgs#attic-client -c attic push cache ./result "${isos[@]}"; then
+              break
+            fi
+            [ "$attempt" = 4 ] && exit 1
+            echo "push failed (attempt $attempt), retrying in $((attempt * 60)) s"
+            sleep $((attempt * 60))
+          done
           rm ~/.config/attic/config.toml
 
   # mkLayer end to end, on the Windows 10 base (from the cache).

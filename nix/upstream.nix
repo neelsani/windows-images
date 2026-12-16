@@ -35,9 +35,29 @@ let
     to = "installation = { emitsSummary = false;";
   };
 
+  # Every ISO from the homelab's public `isos` bucket first, the original
+  # source second. Same file, same hash, so the same store path: only where
+  # it's fetched from changes. The bucket is fast where archive.org gives
+  # ~0.5 MB/s (11 23H2: 4 hours) and Microsoft rotates its links.
+  # nix/systems/windows-10-22h2.nix has the same list written out.
+  isoMirror = "https://s3.neels.dev/isos";
+  mirrored = url: {
+    from = ''url = "${url}";'';
+    to = ''urls = [ "${isoMirror}/${baseNameOf url}" "${url}" ];'';
+  };
+
+  # The VirtIO drivers ISO (lib.virtioIso), mirrored like the rest.
+  upstreamLibFile = patch "lib.nix" "${up}/lib.nix" [
+    (mirrored "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/archive-virtio/virtio-win-0.1.285-1/virtio-win-0.1.285.iso")
+  ];
+
   systems = {
     # Both 24H2 and 25H2 are defined in this one file.
-    "windows-11-24h2" = patch "windows-11-24h2.nix" "${up}/systems/windows-11-24h2.nix" [ noSummary ];
+    "windows-11-24h2" = patch "windows-11-24h2.nix" "${up}/systems/windows-11-24h2.nix" [
+      noSummary
+      (mirrored "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26100.1742.240906-0331.ge_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso")
+      (mirrored "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26200.6584.250915-1905.25h2_ge_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso")
+    ];
     "windows-11-23h2" = patch "windows-11-23h2.nix" "${up}/systems/windows-11-23h2.nix" [
       noSummary
       # Microsoft rotates its evaluation download links; the same file
@@ -46,6 +66,7 @@ let
         from = "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/22631.2428.231001-0608.23H2_NI_RELEASE_SVC_REFRESH_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso";
         to = "https://archive.org/download/Windows11Enterprise23H2x64/22631.2428.231001-0608.23H2_NI_RELEASE_SVC_REFRESH_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso";
       }
+      (mirrored "https://archive.org/download/Windows11Enterprise23H2x64/22631.2428.231001-0608.23H2_NI_RELEASE_SVC_REFRESH_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso")
     ];
   };
 
@@ -121,7 +142,6 @@ let
         to = "${up}/${f}";
       })
       [
-        "lib.nix"
         "default-preinstall.nix"
         "systems/options.nix"
         "systems/windows-3.11.nix"
@@ -137,6 +157,10 @@ let
         to = "${systems."windows-11-23h2"} ${./systems/windows-10-22h2.nix}";
       }
       {
+        from = "./lib.nix";
+        to = "${upstreamLibFile}";
+      }
+      {
         from = "./implementation.nix";
         to = "${implementation}";
       }
@@ -147,7 +171,7 @@ let
     ]
   );
 
-  upstreamLib = import "${up}/lib.nix" { inherit pkgs; };
+  upstreamLib = import upstreamLibFile { inherit pkgs; };
 in
 {
   mkWindowsImage = (import entry) { inherit pkgs; };

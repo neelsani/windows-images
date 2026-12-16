@@ -24,7 +24,11 @@
       # reason to invest in an admin-elevated SMB write.
       emitsSummary = false;
       iso = pkgs.fetchurl {
-        url = "https://archive.org/download/Windows10EnterpriseLTSC202164Bit/en-us_windows_10_enterprise_ltsc_2021_x64_dvd_d289cf96.iso";
+        # The homelab's public ISO bucket first (nix/upstream.nix, isoMirror).
+        urls = [
+          "https://s3.neels.dev/isos/en-us_windows_10_enterprise_ltsc_2021_x64_dvd_d289cf96.iso"
+          "https://archive.org/download/Windows10EnterpriseLTSC202164Bit/en-us_windows_10_enterprise_ltsc_2021_x64_dvd_d289cf96.iso"
+        ];
         sha256 = "sha256-yQpt+Jl79J5WuWc5gvPoB0UFhyOnB6748imYrmR5WX0=";
       };
       autounattendXml = {

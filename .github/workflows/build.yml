@@ -64,9 +64,9 @@ jobs:
             extra-substituters = ${{ env.CACHE_URL }}
             extra-trusted-public-keys = ${{ env.CACHE_KEY }}
             build-dir = /nix/var/nix/builds
-      # The ISOs first, and into the cache before the install: the 11 23H2
-      # one comes from archive.org at ~0.5 MB/s (4 hours), and a failed or
-      # stalled install shouldn't mean downloading it again next time.
+      # The ISOs first (from s3.neels.dev/isos, else their original source),
+      # and into the cache before the install, so consumers substitute them
+      # and a failed or stalled install doesn't mean fetching them again.
       # Already-cached ISOs come from the cache; when the base itself is
       # cached, nothing here is needed or fetched.
       - name: fetch the ISOs

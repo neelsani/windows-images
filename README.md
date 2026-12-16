@@ -44,6 +44,12 @@ occasionally stalls; CI then retries once), the vsock driver, the consumer-featu
 policy and Store auto-download set offline and with `/f`, the Windows 10
 LTSC systems file, the 23H2 ISO from archive.org.
 
+Every ISO is fetched from the public bucket `https://s3.neels.dev/isos/`
+first and from its original source if that fails (same file and hash, so
+the same store path). The bucket is filled by hand: download each ISO,
+check its sha256 against the hash in the Nix files, upload it under its
+original file name.
+
 ### Users, and why the base has a neutral one
 
 Setup has to create a user, and the consumers want different ones (homelab's

@@ -31,8 +31,9 @@ jobs:
               --apply 'builtins.mapAttrs (_: d: d.drvPath)'
           done
 
-  # One base per job: an unattended Windows install in QEMU/KVM, 1-2 hours.
-  # Already-cached bases come from the cache in seconds.
+  # One base per job: an unattended Windows install in QEMU/KVM, 12-40
+  # minutes plus downloads. Already-cached bases come from the cache in
+  # seconds.
   base:
     needs: eval
     runs-on: ubuntu-latest
@@ -63,41 +64,53 @@ jobs:
             extra-substituters = ${{ env.CACHE_URL }}
             extra-trusted-public-keys = ${{ env.CACHE_KEY }}
             build-dir = /nix/var/nix/builds
-      - name: build
+      # The ISOs first, and into the cache before the install: the 11 23H2
+      # one comes from archive.org at ~0.5 MB/s (4 hours), and a failed or
+      # stalled install shouldn't mean downloading it again next time.
+      # Already-cached ISOs come from the cache; when the base itself is
+      # cached, nothing here is needed or fetched.
+      - name: fetch the ISOs
         run: |
           sudo mkdir -p /nix/var/nix/builds
-          nix build -L ".#${{ matrix.base }}" -o result
+          if nix build --dry-run ".#${{ matrix.base }}" 2>&1 | grep -q "will be built"; then
+            drv=$(nix path-info --derivation ".#${{ matrix.base }}")
+            mapfile -t isos < <(nix-store --query --requisites "$drv" | grep -E '\.iso\.drv$' || true)
+            if [ ${#isos[@]} -gt 0 ]; then
+              nix-store --realise "${isos[@]}" > isos.txt
+              cat isos.txt
+            fi
+          fi
+          touch isos.txt
+      # Best effort: if the cache is down, don't hold up the install for it;
+      # the last step pushes the ISOs again with the base.
+      - name: push the ISOs to the cache
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 20
+        env:
+          ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
+        run: |
+          mapfile -t isos < isos.txt
+          .github/scripts/cache-push.sh "${isos[@]}"
+      # The install fails after 90 minutes if Setup stalls (nix/upstream.nix);
+      # a stall is rare and random, so try once more.
+      - name: build
+        run: |
+          for attempt in 1 2; do
+            if nix build -L ".#${{ matrix.base }}" -o result; then
+              break
+            fi
+            [ "$attempt" = 2 ] && exit 1
+            echo "::warning::build failed (attempt $attempt), trying again"
+          done
           ls -l result/share/vm
-      - name: push to the cache
+      - name: push the base to the cache
         if: github.event_name != 'pull_request'
         env:
           ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
         run: |
-          mkdir -p ~/.config/attic
-          umask 077
-          printf 'default-server = "neels"\n\n[servers.neels]\nendpoint = "https://cache.neels.dev:60719"\ntoken = "%s"\n' \
-            "$ATTIC_TOKEN" > ~/.config/attic/config.toml
-          # The base, and the ISOs it was installed from (Windows, virtio-win),
-          # so a rebuild after a change substitutes them instead of downloading
-          # them again. (When the base itself came from the cache, the ISOs
-          # aren't here and there's nothing more to push.)
-          drv=$(nix path-info --derivation ".#${{ matrix.base }}")
-          isos=()
-          while read -r p; do
-            [ -e "$p" ] && isos+=("$p")
-          done < <(nix-store --query --requisites --include-outputs "$drv" | grep -E '\.iso$' || true)
-          printf 'pushing ISO %s\n' "${isos[@]}"
-          # Uploads go over a VPN to a home server: retry transient failures
-          # (attic skips what an earlier attempt already uploaded).
-          for attempt in 1 2 3 4; do
-            if nix shell --inputs-from . nixpkgs#attic-client -c attic push cache ./result "${isos[@]}"; then
-              break
-            fi
-            [ "$attempt" = 4 ] && exit 1
-            echo "push failed (attempt $attempt), retrying in $((attempt * 60)) s"
-            sleep $((attempt * 60))
-          done
-          rm ~/.config/attic/config.toml
+          mapfile -t isos < isos.txt
+          .github/scripts/cache-push.sh ./result "${isos[@]}"
 
   # mkLayer end to end, on the Windows 10 base (from the cache).
   layer:

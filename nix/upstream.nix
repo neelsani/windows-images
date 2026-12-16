@@ -52,9 +52,14 @@ let
   implementation = patch "implementation.nix" "${up}/implementation.nix" [
     # Run the install without upstream's timing wrapper, whose `>(jq ...)`
     # process substitution can leave the build hanging after Setup finishes.
+    # And give up after 90 minutes: Setup sometimes stalls with no output
+    # (11 25H2 sat 5 h 43 min in CI, 2026-12-15, until GitHub killed the
+    # job). Healthy installs take 12-40 minutes; the ISO downloads are
+    # their own derivations and don't count. timeout signals the whole
+    # process group, QEMU included; the build fails and can be retried.
     {
       from = ''time-task "timing/install.json" bash ./install'';
-      to = "bash ./install";
+      to = "timeout --kill-after=60 90m bash ./install";
     }
     # The VirtIO socket driver too (the Incus agent talks to the host over
     # it; its inf also installs the VirtioSocketWSP service). Setup only

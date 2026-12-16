@@ -4,7 +4,8 @@ Windows base images for QEMU/KVM, installed unattended with Nix
 ([nix-windows-in-qemu](https://github.com/aleclearmind/nix-windows-in-qemu)),
 built in GitHub Actions and pushed to the binary cache at
 `https://cache.neels.dev:60719/cache`. Projects take a base from here and
-build their own layers on top: the 1-2 hour Windows install is built once and
+build their own layers on top: the Windows install (12-40 minutes, plus the
+ISO downloads) is built once and
 substituted everywhere, and a change to a layer rebuilds only that layer.
 
 ## Outputs
@@ -38,7 +39,8 @@ the cache won't have) and `upstreamDefaults` (upstream's installers:
 
 All the fixes to upstream that the consumers needed are applied here once,
 at evaluation time (`nix/upstream.nix`): no install summary over SMB, no
-timing wrapper that hangs the build, the vsock driver, the consumer-features
+timing wrapper that hangs the build, a 90-minute limit on the install (Setup
+occasionally stalls; CI then retries once), the vsock driver, the consumer-features
 policy and Store auto-download set offline and with `/f`, the Windows 10
 LTSC systems file, the 23H2 ISO from archive.org.
 

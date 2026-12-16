@@ -64,38 +64,12 @@ jobs:
             extra-substituters = ${{ env.CACHE_URL }}
             extra-trusted-public-keys = ${{ env.CACHE_KEY }}
             build-dir = /nix/var/nix/builds
-      # The ISOs first (from s3.neels.dev/isos, else their original source),
-      # and into the cache before the install, so consumers substitute them
-      # and a failed or stalled install doesn't mean fetching them again.
-      # Already-cached ISOs come from the cache; when the base itself is
-      # cached, nothing here is needed or fetched.
-      - name: fetch the ISOs
-        run: |
-          sudo mkdir -p /nix/var/nix/builds
-          if nix build --dry-run ".#${{ matrix.base }}" 2>&1 | grep -q "will be built"; then
-            drv=$(nix path-info --derivation ".#${{ matrix.base }}")
-            mapfile -t isos < <(nix-store --query --requisites "$drv" | grep -E '\.iso\.drv$' || true)
-            if [ ${#isos[@]} -gt 0 ]; then
-              nix-store --realise "${isos[@]}" > isos.txt
-              cat isos.txt
-            fi
-          fi
-          touch isos.txt
-      # Best effort: if the cache is down, don't hold up the install for it;
-      # the last step pushes the ISOs again with the base.
-      - name: push the ISOs to the cache
-        if: github.event_name != 'pull_request'
-        continue-on-error: true
-        timeout-minutes: 20
-        env:
-          ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
-        run: |
-          mapfile -t isos < isos.txt
-          .github/scripts/cache-push.sh "${isos[@]}"
       # The install fails after 90 minutes if Setup stalls (nix/upstream.nix);
-      # a stall is rare and random, so try once more.
+      # a stall is rare and random, so try once more. The ISOs come from
+      # s3.neels.dev/isos, so only the base goes to the cache.
       - name: build
         run: |
+          sudo mkdir -p /nix/var/nix/builds
           for attempt in 1 2; do
             if nix build -L ".#${{ matrix.base }}" -o result; then
               break
@@ -108,9 +82,7 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
-        run: |
-          mapfile -t isos < isos.txt
-          .github/scripts/cache-push.sh ./result "${isos[@]}"
+        run: .github/scripts/cache-push.sh ./result
 
   # mkLayer end to end, on the Windows 10 base (from the cache).
   layer:

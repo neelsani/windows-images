@@ -5,6 +5,11 @@
 # for a while (restarts, moves): retry for about an hour before failing,
 # rather than throw away the hours of build behind the paths. Attic skips
 # what an earlier attempt already uploaded. Needs $ATTIC_TOKEN.
+#
+# One path at a time (--jobs 1): the attic client holds a path in memory
+# while it uploads it (1.08 GB peak for a 1 GiB path, measured). Pushing a
+# 7.4 GB base and a 6.6 GB ISO at once took a 16 GB runner down
+# ("The runner has received a shutdown signal"), twice on 2026-12-16.
 set -euo pipefail
 
 if [ $# -eq 0 ]; then
@@ -28,7 +33,7 @@ mkdir -p "$conf/attic"
 printf 'pushing %s\n' "$@"
 waits=(60 120 240 480 900 900 900) # ~1 h in all
 for attempt in $(seq 0 ${#waits[@]}); do
-  if XDG_CONFIG_HOME=$conf nix shell --inputs-from . nixpkgs#attic-client -c attic push cache "$@"; then
+  if XDG_CONFIG_HOME=$conf nix shell --inputs-from . nixpkgs#attic-client -c attic push --jobs 1 cache "$@"; then
     exit 0
   fi
   if [ "$attempt" -eq ${#waits[@]} ]; then
